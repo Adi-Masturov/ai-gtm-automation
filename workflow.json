@@ -1,0 +1,282 @@
+{
+  "name": "AI GTM Automation System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gtm-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "g1",
+      "name": "Lead Received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [240, 304],
+      "webhookId": "f6c7c7c6-d18a-42dc-ab81-79fc26146521"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "lead_id",
+              "value": "={{ 'LEAD-' + $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "l2",
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "g2",
+      "name": "Enrich Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [432, 304]
+    },
+    {
+      "parameters": {
+        "model": "gemma2:9b",
+        "options": {}
+      },
+      "id": "g4",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [512, 528],
+      "credentials": {
+        "ollamaApi": {
+          "id": "YOUR_OLLAMA_CREDENTIAL_ID",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this inbound lead and return a GTM qualification in JSON.\n\nLead ID: {{ $json.lead_id }}\nName: {{ $json.body.name }}\nEmail: {{ $json.body.email }}\nCompany: {{ $json.body.company }}\nRole: {{ $json.body.role }}\nCompany Size: {{ $json.body.company_size }}\nSource: {{ $json.body.source }}\nMessage: {{ $json.body.message }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an expert GTM (Go-To-Market) qualification AI. Analyze inbound leads and return ONLY valid JSON with no extra text, no markdown, no code blocks.\n\nReturn this exact JSON structure:\n{\n  \"lead_score\": <integer 0-100>,\n  \"tier\": \"hot\" | \"warm\" | \"cold\",\n  \"icp_fit\": true | false,\n  \"recommended_action\": \"schedule_demo\" | \"send_case_study\" | \"add_to_nurture\" | \"disqualify\",\n  \"reasoning\": \"<1-2 sentence explanation>\",\n  \"priority_follow_up\": true | false,\n  \"suggested_message\": \"<personalized 2-3 sentence outreach>\"\n}\n\nScoring: hot=70-100 (decision-maker, 50+ employees, clear pain), warm=40-69, cold=0-39. priority_follow_up=true if score>=70 or VP/Director/C-level."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "g3b",
+      "name": "GTM LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [624, 304]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst text = item.text || item.output || '';\n\nlet jsonStr = text;\nconst codeBlock = text.match(/```(?:json)?\\s*([\\s\\S]*?)```/);\nif (codeBlock) {\n  jsonStr = codeBlock[1].trim();\n} else {\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) jsonStr = jsonMatch[0];\n}\n\nif (!jsonStr) throw new Error('No JSON in LLM response: ' + text.substring(0, 300));\n\nconst parsed = JSON.parse(jsonStr);\nreturn [{ json: { ...item, output: parsed } }];"
+      },
+      "id": "g_parse",
+      "name": "Parse JSON Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 384]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Lead Pipeline",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Lead ID": "={{ $json.lead_id }}",
+            "Received At": "={{ $json.received_at }}",
+            "Name": "={{ $json.body.name }}",
+            "Email": "={{ $json.body.email }}",
+            "Company": "={{ $json.body.company }}",
+            "Role": "={{ $json.body.role }}",
+            "Company Size": "={{ $json.body.company_size }}",
+            "Source": "={{ $json.body.source }}",
+            "Lead Score": "={{ $json.output.lead_score }}",
+            "Tier": "={{ $json.output.tier }}",
+            "ICP Fit": "={{ $json.output.icp_fit }}",
+            "Recommended Action": "={{ $json.output.recommended_action }}",
+            "Reasoning": "={{ $json.output.reasoning }}",
+            "Priority": "={{ $json.output.priority_follow_up }}",
+            "Suggested Message": "={{ $json.output.suggested_message }}"
+          },
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "g6",
+      "name": "Save Lead to Pipeline",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [896, 128],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{ (($('Parse JSON Output').item.json.output || {}).tier || '').toLowerCase() === 'hot' ? 0 : (($('Parse JSON Output').item.json.output || {}).tier || '').toLowerCase() === 'warm' ? 1 : 2 }}"
+      },
+      "id": "g7",
+      "name": "Route by Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [1024, 304]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "h1", "name": "sla_hours", "value": 24, "type": "number" },
+            { "id": "h2", "name": "assign_to", "value": "account_executive", "type": "string" },
+            { "id": "h3", "name": "follow_up_sequence", "value": "hot_outreach", "type": "string" },
+            { "id": "h4", "name": "tier_label", "value": "HOT LEAD", "type": "string" }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "g8",
+      "name": "HOT - Immediate Outreach",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1232, 112]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "w1", "name": "sla_hours", "value": 72, "type": "number" },
+            { "id": "w2", "name": "assign_to", "value": "sdr", "type": "string" },
+            { "id": "w3", "name": "follow_up_sequence", "value": "warm_nurture", "type": "string" },
+            { "id": "w4", "name": "tier_label", "value": "WARM LEAD", "type": "string" }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "g9",
+      "name": "WARM - Nurture Sequence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1232, 304]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "c1", "name": "sla_hours", "value": 168, "type": "number" },
+            { "id": "c2", "name": "assign_to", "value": "marketing_automation", "type": "string" },
+            { "id": "c3", "name": "follow_up_sequence", "value": "cold_drip", "type": "string" },
+            { "id": "c4", "name": "tier_label", "value": "COLD LEAD", "type": "string" }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "g10",
+      "name": "COLD - Drip Campaign",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1232, 512]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@gmail.com",
+        "subject": "=🔥 HOT LEAD: {{ $json.body.name }} @ {{ $json.body.company }} (Score: {{ $json.output.lead_score }}/100)",
+        "message": "=<h2 style=\"color:#e65c00;\">🔥 HOT LEAD — Act Within 24h</h2><table style=\"font-family:Arial,sans-serif;font-size:14px;\"><tr><td><strong>Lead ID:</strong></td><td>{{ $json.lead_id }}</td></tr><tr><td><strong>Name:</strong></td><td>{{ $json.body.name }}</td></tr><tr><td><strong>Role:</strong></td><td>{{ $json.body.role }} @ {{ $json.body.company }}</td></tr><tr><td><strong>Company Size:</strong></td><td>{{ $json.body.company_size }}</td></tr><tr><td><strong>Source:</strong></td><td>{{ $json.body.source }}</td></tr><tr><td><strong>Score:</strong></td><td>{{ $json.output.lead_score }}/100</td></tr><tr><td><strong>ICP Fit:</strong></td><td>{{ $json.output.icp_fit }}</td></tr><tr><td><strong>Action:</strong></td><td>{{ $json.output.recommended_action }}</td></tr><tr><td><strong>Assign to:</strong></td><td>{{ $json.assign_to }}</td></tr></table><br><p><strong>Why this lead:</strong><br>{{ $json.output.reasoning }}</p><p><strong>Suggested opener:</strong><br><em>{{ $json.output.suggested_message }}</em></p>",
+        "options": {}
+      },
+      "id": "g11",
+      "name": "Gmail - HOT Lead Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1504, 112],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "id": "g12",
+      "name": "Return Lead Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1632, 304]
+    }
+  ],
+  "connections": {
+    "Lead Received": {
+      "main": [[{ "node": "Enrich Lead", "type": "main", "index": 0 }]]
+    },
+    "Enrich Lead": {
+      "main": [[{ "node": "GTM LLM Chain", "type": "main", "index": 0 }]]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [[{ "node": "GTM LLM Chain", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "GTM LLM Chain": {
+      "main": [[{ "node": "Parse JSON Output", "type": "main", "index": 0 }]]
+    },
+    "Parse JSON Output": {
+      "main": [[{ "node": "Save Lead to Pipeline", "type": "main", "index": 0 }]]
+    },
+    "Save Lead to Pipeline": {
+      "main": [[{ "node": "Route by Tier", "type": "main", "index": 0 }]]
+    },
+    "Route by Tier": {
+      "main": [
+        [{ "node": "HOT - Immediate Outreach", "type": "main", "index": 0 }],
+        [{ "node": "WARM - Nurture Sequence", "type": "main", "index": 0 }],
+        [{ "node": "COLD - Drip Campaign", "type": "main", "index": 0 }]
+      ]
+    },
+    "HOT - Immediate Outreach": {
+      "main": [[{ "node": "Gmail - HOT Lead Alert", "type": "main", "index": 0 }]]
+    },
+    "Gmail - HOT Lead Alert": {
+      "main": [[{ "node": "Return Lead Result", "type": "main", "index": 0 }]]
+    },
+    "WARM - Nurture Sequence": {
+      "main": [[{ "node": "Return Lead Result", "type": "main", "index": 0 }]]
+    },
+    "COLD - Drip Campaign": {
+      "main": [[{ "node": "Return Lead Result", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "name": "Jamie Park",
+    "email": "jamie@freelance.dev",
+    "company": "Independent",
+    "role": "Freelance Developer",
+    "company_size": "1",
+    "source": "blog",
+    "message": "Saw your blog post. Just curious what your tool does. I do freelance work and sometimes struggle with deployments."
+  },
+  "response": {
+    "lead_id": "LEAD-1748389200002",
+    "received_at": "2026-05-27T10:30:00.000Z",
+    "output": {
+      "lead_score": 18,
+      "tier": "cold",
+      "icp_fit": false,
+      "recommended_action": "add_to_nurture",
+      "reasoning": "Jamie is a solo freelancer — outside our ICP of 50+ employee companies. Low budget, no urgency, no decision-making authority.",
+      "priority_follow_up": false,
+      "suggested_message": "Hi Jamie, thanks for your interest! I'll add you to our newsletter with tips and product updates that might be helpful for your freelance work."
+    },
+    "sla_hours": 168,
+    "assign_to": "marketing_automation",
+    "follow_up_sequence": "cold_drip",
+    "tier_label": "COLD LEAD"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "name": "Marcus Rivera",
+    "email": "m.rivera@midsize.co",
+    "company": "MidSize Co",
+    "role": "Engineering Manager",
+    "company_size": "75",
+    "source": "webinar",
+    "message": "Watched your webinar on automation. Our team of 12 developers is spending too much time on manual releases. Not in a rush but open to exploring options."
+  },
+  "response": {
+    "lead_id": "LEAD-1748389200001",
+    "received_at": "2026-05-27T10:15:00.000Z",
+    "output": {
+      "lead_score": 58,
+      "tier": "warm",
+      "icp_fit": true,
+      "recommended_action": "send_case_study",
+      "reasoning": "Marcus is an Engineering Manager at a 75-person company with a clear but non-urgent pain. Good ICP fit but lacks exec-level urgency.",
+      "priority_follow_up": false,
+      "suggested_message": "Hi Marcus, glad the webinar was helpful! I'd love to share a case study from a similar-sized engineering team that cut release time by 80%. Would that be useful?"
+    },
+    "sla_hours": 72,
+    "assign_to": "sdr",
+    "follow_up_sequence": "warm_nurture",
+    "tier_label": "WARM LEAD"
+  }
+}

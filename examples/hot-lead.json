@@ -1,0 +1,28 @@
+{
+  "request": {
+    "name": "Sarah Chen",
+    "email": "sarah.chen@scaleup.io",
+    "company": "ScaleUp Inc",
+    "role": "VP of Engineering",
+    "company_size": "200",
+    "source": "product_hunt",
+    "message": "We have 200 engineers and our current CI/CD pipeline is a nightmare. Deployments take 4 hours and we have daily outages. Looking for an enterprise solution ASAP."
+  },
+  "response": {
+    "lead_id": "LEAD-1748389200000",
+    "received_at": "2026-05-27T10:00:00.000Z",
+    "output": {
+      "lead_score": 90,
+      "tier": "hot",
+      "icp_fit": true,
+      "recommended_action": "schedule_demo",
+      "reasoning": "Sarah is a VP at ScaleUp Inc., a company of 200+ employees with clear pain points in their CI/CD pipeline.",
+      "priority_follow_up": true,
+      "suggested_message": "Hi Sarah, I understand you're facing challenges with your current CI/CD pipeline. Our platform can help streamline deployments and reduce downtime. Would you be open to a quick demo to discuss how we can help ScaleUp Inc.?"
+    },
+    "sla_hours": 24,
+    "assign_to": "account_executive",
+    "follow_up_sequence": "hot_outreach",
+    "tier_label": "HOT LEAD"
+  }
+}
